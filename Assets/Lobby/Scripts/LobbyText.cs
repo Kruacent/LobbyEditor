@@ -41,7 +41,7 @@ public class LobbyText : MonoBehaviour
         mesh.anchor = TextAnchor.MiddleCenter;
         mesh.alignment = TextAlignment.Center;
         mesh.fontSize = 100;
-        mesh.characterSize = 0.02f;
+        mesh.characterSize = 0.1f;
         mesh.text = SizeTags.Replace(text ?? string.Empty, string.Empty);
     }
 }

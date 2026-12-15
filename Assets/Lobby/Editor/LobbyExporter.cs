@@ -17,9 +17,9 @@ public static class LobbyExporter
     private sealed class Context
     {
         public Transform Root;
-        public readonly List<string> Spots = new List<string>();
         public readonly List<string> Warnings = new List<string>();
         public LobbySpawn Spawn;
+        public float LightMultiplier;
     }
 
     [MenuItem("Kruacent/Exporter le lobby en C# %#e", priority = 1)]
@@ -53,7 +53,7 @@ public static class LobbyExporter
 
     public static string Export(LobbyRoot root, out int count, out List<string> warnings)
     {
-        Context context = new Context { Root = root.transform };
+        Context context = new Context { Root = root.transform, LightMultiplier = root.lightMultiplier };
         List<Group> groups = new List<Group>();
         HashSet<string> names = new HashSet<string>();
         count = 0;
@@ -69,7 +69,6 @@ public static class LobbyExporter
             }
         }
 
-        count += context.Spots.Count;
         if (context.Spawn == null)
         {
             context.Warnings.Add("Pas de LobbySpawn : spawn au centre du lobby.");
@@ -97,13 +96,17 @@ public static class LobbyExporter
         Vector3 rotation = Euler(Quaternion.Inverse(context.Root.rotation) * transform.rotation);
         Vector3 scale = Divide(transform.lossyScale, context.Root.lossyScale);
 
-        if (transform.TryGetComponent(out LobbyTarget target))
+        if (transform.TryGetComponent(out LobbyTarget _))
         {
-            lines.Add($"b.Target(ShootingTargetType.{target.kind}, {V3(position)}, {F(rotation.y)});");
+            lines.Add($"b.Target({V3(position)}, {F(rotation.y)});");
         }
-        else if (transform.TryGetComponent(out LobbyWorkstation workstation))
+        else if (transform.TryGetComponent(out LobbyWorkstation _))
         {
             lines.Add($"b.Workstation({V3(position)}, {F(rotation.y)});");
+        }
+        else if (transform.TryGetComponent(out LobbyCapybara _))
+        {
+            lines.Add($"b.Capybara({V3(position)}, {F(rotation.y)});");
         }
         else if (transform.TryGetComponent(out LobbyText text))
         {
@@ -112,10 +115,6 @@ public static class LobbyExporter
         else if (transform.TryGetComponent(out LobbySpawn spawn))
         {
             context.Spawn = spawn;
-        }
-        else if (transform.TryGetComponent(out LobbyItemSpot spot))
-        {
-            AddSpot(spot, position, context);
         }
         else if (TryGetPrimitive(transform, out PrimitiveType type, out Color color, out bool collidable))
         {
@@ -128,18 +127,15 @@ public static class LobbyExporter
 
         if (transform.TryGetComponent(out Light light) && light.enabled)
         {
-            Color lightColor = light.color;
-            if (light.type == LightType.Spot)
+            if (light.type == LightType.Point)
             {
-                lines.Add($"b.SpotLight({V3(position)}, {V3(rotation)}, {C(new Color(lightColor.r, lightColor.g, lightColor.b))}, {F(light.intensity)}, {F(light.range)}, {F(light.spotAngle)});");
-            }
-            else if (light.type == LightType.Point)
-            {
-                lines.Add($"b.Light({V3(position)}, {C(new Color(lightColor.r, lightColor.g, lightColor.b))}, {F(light.intensity)}, {F(light.range)});");
+                Color lightColor = light.color;
+                lightColor.a = 1f;
+                lines.Add($"b.Light({V3(position)}, {C(lightColor)}, {F(light.intensity * context.LightMultiplier)}, {F(light.range)});");
             }
             else
             {
-                context.Warnings.Add($"{transform.name} : seules les lumières Point et Spot sont exportées.");
+                context.Warnings.Add($"{transform.name} : seules les lumières Point sont exportées.");
             }
         }
 
@@ -147,20 +143,6 @@ public static class LobbyExporter
         {
             Collect(child, context, lines);
         }
-    }
-
-    private static void AddSpot(LobbyItemSpot spot, Vector3 position, Context context)
-    {
-        string item = (spot.item ?? string.Empty).Trim();
-        if (item.Length == 0 || !IsIdentifier(item))
-        {
-            context.Warnings.Add($"{spot.name} : nom d'objet invalide « {item} ».");
-            return;
-        }
-
-        context.Spots.Add(spot.custom
-            ? $"LobbyRack.Spot.Custom(typeof({item}), {V3(position)}),"
-            : $"LobbyRack.Spot.Item(ItemType.{item}, {V3(position)}),");
     }
 
     private static bool TryGetPrimitive(Transform transform, out PrimitiveType type, out Color color, out bool collidable)
@@ -191,20 +173,14 @@ public static class LobbyExporter
     {
         Vector3 spawnPoint = root.roomCenter;
         spawnPoint.y = 0f;
-        Vector3 spawnFacing = Vector3.forward;
         if (context.Spawn != null)
         {
             spawnPoint = context.Root.InverseTransformPoint(context.Spawn.transform.position);
-            spawnFacing = context.Root.InverseTransformDirection(context.Spawn.transform.forward);
-            spawnFacing.y = 0f;
-            spawnFacing = spawnFacing.sqrMagnitude > 0.0001f ? spawnFacing.normalized : Vector3.forward;
         }
 
         StringBuilder sb = new StringBuilder();
         void W(string line) => sb.Append(line).Append('\n');
 
-        W("using Exiled.API.Enums;");
-        W("using KruacentExiled.CustomItems.Items;");
         W("using UnityEngine;");
         W("");
         W("namespace KruacentExiled.Misc.Features.LobbyRoom");
@@ -212,17 +188,7 @@ public static class LobbyExporter
         W("    internal static class LobbyRoomModel");
         W("    {");
         W($"        public static readonly Vector3 SpawnPoint = {V3(spawnPoint)};");
-        W($"        public static readonly Vector3 SpawnFacing = {V3(spawnFacing)};");
         W($"        public static readonly Vector3 RoomCenter = {V3(root.roomCenter)};");
-        W($"        public static readonly Vector3 RoomHalfExtents = {V3(root.roomHalfExtents)};");
-        W("");
-        W("        public static readonly LobbyRack.Spot[] RackSpots =");
-        W("        {");
-        foreach (string spot in context.Spots)
-        {
-            W("            " + spot);
-        }
-        W("        };");
         W("");
         W("        public static void Build(LobbyBuilder b)");
         W("        {");
@@ -327,16 +293,5 @@ public static class LobbyExporter
         }
 
         return candidate;
-    }
-
-    private static bool IsIdentifier(string value)
-    {
-        if (!char.IsLetter(value[0]) && value[0] != '_') return false;
-        foreach (char c in value)
-        {
-            if (!char.IsLetterOrDigit(c) && c != '_') return false;
-        }
-
-        return true;
     }
 }

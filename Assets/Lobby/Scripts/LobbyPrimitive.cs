@@ -5,8 +5,10 @@ using UnityEngine;
 [RequireComponent(typeof(MeshRenderer))]
 public class LobbyPrimitive : MonoBehaviour
 {
-    public const string OpaqueMaterialPath = "Assets/Lobby/Materials/LobbyOpaque.mat";
-    public const string TransparentMaterialPath = "Assets/Lobby/Materials/LobbyTransparent.mat";
+    private const string OpaqueMaterialPath = "Assets/Lobby/Materials/LobbyOpaque.mat";
+    private const string TransparentMaterialPath = "Assets/Lobby/Materials/LobbyTransparent.mat";
+
+    private const float PreviewGlowLimit = 3f;
 
     private static readonly int ColorId = Shader.PropertyToID("_Color");
     private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -44,7 +46,8 @@ public class LobbyPrimitive : MonoBehaviour
 
         float peak = Mathf.Max(color.r, Mathf.Max(color.g, color.b));
         Color albedo = peak > 1f ? new Color(color.r / peak, color.g / peak, color.b / peak, color.a) : color;
-        Color emission = peak > 1f ? new Color(color.r, color.g, color.b, 1f) : Color.black;
+        Color emission = peak > 1f ? albedo * Mathf.Min(peak, PreviewGlowLimit) : Color.black;
+        emission.a = 1f;
 
         if (_block == null) _block = new MaterialPropertyBlock();
         meshRenderer.GetPropertyBlock(_block);
