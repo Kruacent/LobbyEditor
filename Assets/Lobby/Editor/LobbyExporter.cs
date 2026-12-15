@@ -8,6 +8,8 @@ using UnityEngine;
 
 public static class LobbyExporter
 {
+    private const string OutputPath = "../My-Kruacent-Exiled/KruacentExiled/Map/Others/LobbyRoom/LobbyRoomModel.cs";
+
     private sealed class Group
     {
         public string Name;
@@ -76,7 +78,7 @@ public static class LobbyExporter
 
         string code = Write(root, context, groups);
         string projectFolder = Path.GetDirectoryName(Application.dataPath);
-        string path = Path.GetFullPath(Path.Combine(projectFolder, root.outputPath));
+        string path = Path.GetFullPath(Path.Combine(projectFolder, OutputPath));
         string directory = Path.GetDirectoryName(path);
         if (!Directory.Exists(directory))
         {
@@ -183,7 +185,7 @@ public static class LobbyExporter
 
         W("using UnityEngine;");
         W("");
-        W("namespace KruacentExiled.Misc.Features.LobbyRoom");
+        W("namespace KruacentExiled.Map.Others.LobbyRoom");
         W("{");
         W("    internal static class LobbyRoomModel");
         W("    {");

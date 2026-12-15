@@ -3,8 +3,6 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class LobbyRoot : MonoBehaviour
 {
-    public string outputPath = "../My-Kruacent-Exiled/KruacentExiled/Misc/Features/LobbyRoom/LobbyRoomModel.cs";
-
     [Tooltip("Center of the lobby")]
     public Vector3 roomCenter = new Vector3(2f, 2.5f, 0f);
 
