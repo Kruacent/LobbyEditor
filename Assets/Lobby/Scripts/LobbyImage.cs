@@ -4,14 +4,14 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class LobbyImage : MonoBehaviour
 {
-    [Tooltip("PNG or JPG image to rebuild with cubes")]
+    [Tooltip("PNG or JPG image to rebuild with quads")]
     public Texture2D image;
 
     [Tooltip("Width of the image in meters")]
     [Min(0.1f)]
     public float width = 2f;
 
-    [Tooltip("Number of cubes on the width: higher = sharper image but more cubes")]
+    [Tooltip("Number of quads on the width: higher = sharper image but more quads")]
     [Range(8, 200)]
     public int detail = 60;
 

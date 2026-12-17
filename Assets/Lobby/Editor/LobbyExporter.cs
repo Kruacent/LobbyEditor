@@ -9,6 +9,7 @@ using UnityEngine;
 public static class LobbyExporter
 {
     private const string OutputPath = "../My-Kruacent-Exiled/KruacentExiled/Map/Others/LobbyRoom/LobbyRoomModel.cs";
+    private const string Namespace = "KruacentExiled.Map.Others.LobbyRoom";
 
     private sealed class Group
     {
@@ -22,6 +23,7 @@ public static class LobbyExporter
         public readonly List<string> Warnings = new List<string>();
         public LobbySpawn Spawn;
         public float LightMultiplier;
+        public Vector3 RoomCenter;
     }
 
     [MenuItem("Kruacent/Exporter le lobby en C# %#e", priority = 1)]
@@ -55,7 +57,7 @@ public static class LobbyExporter
 
     public static string Export(LobbyRoot root, out int count, out List<string> warnings)
     {
-        Context context = new Context { Root = root.transform, LightMultiplier = root.lightMultiplier };
+        Context context = new Context { Root = root.transform, LightMultiplier = root.lightMultiplier, RoomCenter = root.roomCenter };
         List<Group> groups = new List<Group>();
         HashSet<string> names = new HashSet<string>();
         count = 0;
@@ -95,8 +97,10 @@ public static class LobbyExporter
         if (!transform.gameObject.activeInHierarchy) return;
 
         Vector3 position = context.Root.InverseTransformPoint(transform.position);
-        Vector3 rotation = Euler(Quaternion.Inverse(context.Root.rotation) * transform.rotation);
+        Quaternion localRotation = Quaternion.Inverse(context.Root.rotation) * transform.rotation;
+        Vector3 rotation = Euler(localRotation);
         Vector3 scale = Divide(transform.lossyScale, context.Root.lossyScale);
+        string isStatic = B(transform.gameObject.isStatic);
 
         if (transform.TryGetComponent(out LobbyTarget _))
         {
@@ -112,7 +116,7 @@ public static class LobbyExporter
         }
         else if (transform.TryGetComponent(out LobbyText text))
         {
-            lines.Add($"b.Text({V3(position)}, {V3(rotation)}, {V3(scale)}, \"{Escape(text.text)}\");");
+            lines.Add($"b.Text({V3(position)}, {V3(rotation)}, {V3(scale)}, \"{Escape(text.text)}\", {isStatic});");
         }
         else if (transform.TryGetComponent(out LobbySpawn spawn))
         {
@@ -120,11 +124,38 @@ public static class LobbyExporter
         }
         else if (TryGetPrimitive(transform, out PrimitiveType type, out Color color, out bool collidable))
         {
-            lines.Add($"b.Primitive(PrimitiveType.{type}, {V3(position)}, {V3(rotation)}, {V3(scale)}, {C(color)}, {(collidable ? "true" : "false")});");
+            if (type == PrimitiveType.Cube && !KeepCube(transform, color) && LobbyQuads.IsFlat(scale, collidable))
+            {
+                LobbyQuads.Flatten(context.RoomCenter, ref position, ref localRotation, ref scale);
+                rotation = Euler(localRotation);
+                type = PrimitiveType.Quad;
+            }
+
+            lines.Add($"b.Primitive(PrimitiveType.{type}, {V3(position)}, {V3(rotation)}, {V3(scale)}, {C(color)}, {B(collidable)}, {isStatic});");
         }
         else if (transform.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null && transform.GetComponent<TextMesh>() == null)
         {
             context.Warnings.Add($"{transform.name} : maillage « {filter.sharedMesh.name} » ignoré (seuls Cube, Sphere, Cylinder, Capsule, Plane, Quad passent en jeu).");
+        }
+
+        if (transform.TryGetComponent(out LobbySpeaker speaker))
+        {
+            Vector3 soundPosition = context.Root.InverseTransformPoint(speaker.GetCenter());
+            lines.Add($"b.Speaker({V3(soundPosition)});");
+        }
+
+        if (transform.TryGetComponent(out LobbyInteractable interactable))
+        {
+            Vector3 center = context.Root.InverseTransformPoint(transform.TransformPoint(interactable.center));
+            Vector3 angles = Euler(Quaternion.Inverse(context.Root.rotation) * transform.rotation);
+            Vector3 size = Vector3.Scale(Divide(transform.lossyScale, context.Root.lossyScale), interactable.size);
+
+            if (string.IsNullOrWhiteSpace(interactable.action))
+            {
+                context.Warnings.Add($"{transform.name} : Interactable sans action.");
+            }
+
+            lines.Add($"b.Interactable({V3(center)}, {V3(angles)}, {V3(size)}, \"{Escape(interactable.action)}\", {F(interactable.duration)});");
         }
 
         if (transform.TryGetComponent(out Light light) && light.enabled)
@@ -133,7 +164,7 @@ public static class LobbyExporter
             {
                 Color lightColor = light.color;
                 lightColor.a = 1f;
-                lines.Add($"b.Light({V3(position)}, {C(lightColor)}, {F(light.intensity * context.LightMultiplier)}, {F(light.range)});");
+                lines.Add($"b.Light({V3(position)}, {C(lightColor)}, {F(light.intensity * context.LightMultiplier)}, {F(light.range)}, {isStatic});");
             }
             else
             {
@@ -145,6 +176,13 @@ public static class LobbyExporter
         {
             Collect(child, context, lines);
         }
+    }
+
+    private static bool KeepCube(Transform transform, Color color)
+    {
+        if (color.a < 0.99f) return true;
+
+        return transform.TryGetComponent(out LobbyPrimitive primitive) && primitive.keepCube;
     }
 
     private static bool TryGetPrimitive(Transform transform, out PrimitiveType type, out Color color, out bool collidable)
@@ -183,9 +221,10 @@ public static class LobbyExporter
         StringBuilder sb = new StringBuilder();
         void W(string line) => sb.Append(line).Append('\n');
 
+        W("// -----------------------------------------------------------------------\n// This code is auto-generated by LobbyEditor project\n// -----------------------------------------------------------------------");
         W("using UnityEngine;");
         W("");
-        W("namespace KruacentExiled.Map.Others.LobbyRoom");
+        W($"namespace {Namespace}");
         W("{");
         W("    internal static class LobbyRoomModel");
         W("    {");
@@ -244,6 +283,12 @@ public static class LobbyExporter
         string s = Math.Round(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
         if (s == "-0") s = "0";
         return s + "f";
+    }
+
+    private static string B(bool value)
+    {
+        if (value) return "true";
+        return "false";
     }
 
     private static string V3(Vector3 v)

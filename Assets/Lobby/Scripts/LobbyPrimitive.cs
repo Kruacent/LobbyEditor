@@ -18,6 +18,9 @@ public class LobbyPrimitive : MonoBehaviour
 
     public bool collidable = true;
 
+    [Tooltip("Flat cubes are exported as quads, visible from the room side only. Check this if both sides must be visible")]
+    public bool keepCube;
+
     private MaterialPropertyBlock _block;
 
     private void OnEnable()

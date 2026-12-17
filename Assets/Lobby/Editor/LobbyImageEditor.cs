@@ -6,7 +6,7 @@ using UnityEngine;
 public class LobbyImageEditor : Editor
 {
     private const string ImagesFolder = "Assets/Lobby/Images";
-    private const float Thickness = 0.01f;
+    private const float BackgroundGap = 0.01f;
 
     public override void OnInspectorGUI()
     {
@@ -15,7 +15,7 @@ public class LobbyImageEditor : Editor
         LobbyImage target = (LobbyImage)this.target;
 
         GUILayout.Space(8f);
-        GUILayout.Label("Cubes : " + target.transform.childCount);
+        GUILayout.Label("Quads : " + target.transform.childCount);
 
         if (GUILayout.Button("Choisir une image..."))
         {
@@ -96,13 +96,14 @@ public class LobbyImageEditor : Editor
             float z = 0f;
             if (!block.IsBackground)
             {
-                z = -Thickness;
+                z = -BackgroundGap;
             }
 
             Vector3 position = new Vector3(x, y, z);
-            Vector3 scale = new Vector3(block.Width * size, block.Height * size, Thickness);
-            GameObject cube = LobbyTools.Primitive(target.transform, PrimitiveType.Cube, position, scale, block.Color, false);
-            Undo.RegisterCreatedObjectUndo(cube, "Générer l'image");
+            Vector3 scale = new Vector3(block.Width * size, block.Height * size, 1f);
+            GameObject quad = LobbyTools.Primitive(target.transform, PrimitiveType.Quad, position, scale, block.Color, false);
+            quad.isStatic = target.gameObject.isStatic;
+            Undo.RegisterCreatedObjectUndo(quad, "Générer l'image");
         }
     }
 }

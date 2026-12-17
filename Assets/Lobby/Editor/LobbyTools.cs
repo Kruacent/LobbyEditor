@@ -37,6 +37,12 @@ public static class LobbyTools
         Place(Primitive(null, PrimitiveType.Sphere, Vector3.zero, Vector3.one, DefaultColor, true), "Sphère");
     }
 
+    [MenuItem("Kruacent/Ajouter/Quad", priority = 12)]
+    private static void AddQuad()
+    {
+        Place(Primitive(null, PrimitiveType.Quad, Vector3.zero, Vector3.one, DefaultColor, false), "Quad");
+    }
+
     [MenuItem("Kruacent/Ajouter/Lumière", priority = 13)]
     private static void AddLight()
     {
@@ -81,6 +87,26 @@ public static class LobbyTools
         GameObject go = new GameObject();
         go.AddComponent<LobbyWorkstation>();
         Place(go, "Établi d'armes");
+    }
+
+    [MenuItem("Kruacent/Ajouter/Interactable", priority = 18)]
+    private static void AddInteractable()
+    {
+        GameObject go = new GameObject();
+        go.AddComponent<LobbyInteractable>();
+        Place(go, "Interactable");
+    }
+
+    [MenuItem("Kruacent/Musique sur la sélection", priority = 30)]
+    private static void AddMusic()
+    {
+        foreach (GameObject go in Selection.gameObjects)
+        {
+            if (go.GetComponent<LobbySpeaker>() == null)
+            {
+                Undo.AddComponent<LobbySpeaker>(go);
+            }
+        }
     }
 
     private static void Place(GameObject go, string name)
